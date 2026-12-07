@@ -1,0 +1,74 @@
+EMIRATI ARABIC APP - PUT IT ONLINE AND INSTALL IT ON YOUR ANDROID PHONE
+=======================================================================
+
+This folder is a complete installable web app (a PWA). Once installed, it has its own
+icon, opens full-screen, works with no internet, and keeps your progress on the phone.
+
+What's in the folder (upload all of these, keep the names exactly as they are):
+  index.html               the app itself (all lessons, dialogues and verbs are inside)
+  manifest.webmanifest     tells the phone the app's name, icon and colours
+  sw.js                    lets the app work offline
+  icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png   app icons
+This .txt file is just for you. You don't need to upload it (it does no harm if you do).
+
+The app needs to be loaded once from a web address that starts with https://.
+GitHub Pages is free and works well. Do steps 1-4 on a computer.
+
+
+STEP 1 - Create a free GitHub account
+  Go to github.com and sign up (skip this if you already have an account).
+
+STEP 2 - Create a repository
+  Click "+" (top right) > "New repository".
+  Name: emirati-arabic   (any name is fine; it becomes part of the address)
+  Choose "Public" (GitHub Pages on a free account needs a public repository).
+  Click "Create repository".
+
+STEP 3 - Upload the files
+  On the new repository page, click "uploading an existing file".
+  Drag in all the app files from this folder (index.html, manifest.webmanifest, sw.js
+  and the four .png icons). Upload the files themselves, not the folder.
+  Click "Commit changes".
+
+STEP 4 - Turn on GitHub Pages
+  In the repository, open "Settings" > "Pages".
+  Under "Build and deployment", Source: "Deploy from a branch".
+  Branch: "main", folder: "/ (root)". Click "Save".
+  Wait a minute or two, then refresh the page. It shows your address, like:
+      https://YOUR-USERNAME.github.io/emirati-arabic/
+  Open it on the computer to check the app loads.
+
+STEP 5 - Install it on your Android phone
+  Open the address in Chrome on your phone.
+  Tap the three-dot menu > "Install app" (on some phones: "Add to Home screen").
+  Confirm. The app icon appears on your home screen.
+  Open it once while online. After that it works offline.
+
+STEP 6 - Bring your progress across (optional)
+  Your progress is stored separately in each browser and app, so the installed app starts fresh.
+  To move progress from the Claude version:
+    In the Claude version: Review tab > "Back up or restore progress" > "Copy code".
+    Send the code to your phone (e.g. in a note or message to yourself).
+    In the installed app: Review > "Back up or restore progress" > paste the code > "Restore".
+  It's also worth doing this every so often as a backup.
+
+
+UPDATING THE APP LATER
+  If you get a new index.html, open the repository on GitHub, click "Add file" >
+  "Upload files", upload the new index.html (it replaces the old one) and commit.
+  Next time you open the installed app while online, it picks up the new version.
+  Open it a second time if the change doesn't show straight away. Your progress is kept.
+
+
+ALTERNATIVE TO GITHUB: NETLIFY
+  Sign up at netlify.com, choose to deploy manually ("Deploy manually" / drag and drop),
+  and drag this whole folder onto the page. Netlify gives you an https:// address;
+  then follow steps 5 and 6.
+
+
+GOOD TO KNOW
+  - Privacy: the address is public, but it only contains the app and textbook content.
+    Your progress never leaves your phone.
+  - Clearing Chrome's site data for the app's address, or uninstalling the app, deletes
+    your progress. Make a backup code first (step 6).
+  - Arabic text uses your phone's Arabic font when offline. That's normal.

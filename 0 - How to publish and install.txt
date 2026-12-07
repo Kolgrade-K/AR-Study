@@ -1,0 +1,94 @@
+EMIRATI ARABIC APP: A PRIVATE LINK ONLY YOU (AND PEOPLE YOU CHOOSE) CAN OPEN
+==========================================================================
+
+This folder is a complete installable app. You put it on Cloudflare Pages (free) and lock
+it with Cloudflare Access (free for up to 50 people). Anyone who opens the link has to type
+an email address on your allowed list and then enter a one-time code sent to that inbox.
+Everyone else is stopped at Cloudflare's login page and never reaches the app.
+
+Each person's progress stays on their own phone. Nothing is uploaded.
+
+What to upload: everything in this folder except this .txt file
+  index.html, manifest.webmanifest, sw.js, the 4 .png icons, and the fonts folder.
+
+Cloudflare sometimes renames menu items. If a name below doesn't match exactly, look for
+the closest one.
+
+
+PART A - PUT THE APP ONLINE (about 5 minutes, on a computer)
+
+1. Sign up for free at dash.cloudflare.com and verify your email.
+
+2. In the left menu, open "Workers & Pages" > "Create" > the "Pages" tab >
+   "Upload assets" (also called "Drag and drop your files").
+
+3. Name the project with something not easy to guess, e.g. ea-study-7k2m.
+   This becomes your address: https://ea-study-7k2m.pages.dev
+
+4. Drag in the contents of this folder (the files and the fonts folder, not the folder
+   itself). Click "Deploy site". Wait for the address to appear. Don't share it yet.
+
+
+PART B - LOCK IT (about 5 minutes)
+
+5. In the left menu, open "Zero Trust". The first time, it asks you to pick a team name
+   and the Free plan. Free may still ask for a card, but it isn't charged.
+
+6. In Zero Trust, go to Settings > Authentication > Login methods and check that
+   "One-time PIN" is listed. If it isn't, click "Add new" > "One-time PIN".
+
+7. Go to Access > Applications > "Add an application" > "Self-hosted".
+   - Application name: Emirati Arabic
+   - Session duration: 1 month (so you aren't asked for a code every day)
+   - Application domain: add two entries
+       ea-study-7k2m.pages.dev        (subdomain empty)
+       *.ea-study-7k2m.pages.dev      (subdomain: *  covers the extra preview links)
+   Click Next.
+
+8. Add a policy:
+   - Policy name: Allowed people
+   - Action: Allow
+   - Include > Selector "Emails" > type your email address (and anyone else's you want).
+   Click Next, then "Add application".
+
+9. Test it: open the address in a private/incognito window. You should see Cloudflare's
+   login page. Enter an allowed email, check that inbox for the code (look in Spam or
+   Promotions too), enter it, and the app opens. Try an email that isn't on the list:
+   no code is sent.
+
+
+PART C - INSTALL IT ON A PHONE
+
+10. Android: open the address in Chrome, sign in with your email and code, then
+    three-dot menu > "Install app" (or "Add to Home screen").
+    iPhone: open it in Safari, sign in, then Share > "Add to Home Screen".
+    Open the app once while online. After that it works offline, even when the login
+    has expired. Going online after it expires just asks for a new code.
+
+
+ADDING OR REMOVING PEOPLE
+  Zero Trust > Access > Applications > Emirati Arabic > Policies > edit "Allowed people"
+  and add or remove emails. A removed person can't download updates or reinstall. A copy
+  they already installed keeps working offline on their phone.
+
+
+UPDATING THE APP LATER
+  Workers & Pages > your project > "Create deployment" (new deployment), drag in the new
+  files and deploy. Installed apps pick up the update the next time they open online.
+  Progress is kept.
+
+
+BACKUPS
+  Review tab > "Back up or restore progress" gives a code to move progress to another
+  phone. Uninstalling the app or clearing the browser's data deletes that phone's
+  progress, so make a backup code first.
+
+
+PRIVACY (already built into the app)
+  - No accounts in the app, no analytics, ads, cookies or tracking. Progress never leaves the phone.
+  - The app is blocked from connecting to any other website, and the font is included.
+  - A pasted backup code is checked, and anything unexpected is thrown away.
+  - Cloudflare sees the allowed email addresses and when the page is loaded. It never
+    sees study progress.
+  - The textbook content stays behind the login, which also keeps it from being publicly
+    redistributed.

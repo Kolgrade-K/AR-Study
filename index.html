@@ -185,15 +185,28 @@ function checkFor(g){const its=shuffle(g.its),q=[];const pool=POOL[g.lesson];
   if(gs.length>1){const k=enOf(one(gs));const set=gs.filter(i=>enOf(i)===k);if(set.length>1&&new Set(set.map(i=>norm(arMain(i)))).size===set.length)q.push(qGender(set))}
   const ng=qNegate(g.its);if(ng)q.push(ng);if(q.length<3)q.push(qPickEn(its[1%its.length]));
   q.push(qTiles(its[1%its.length]),qType(its[2%its.length]));return q}
+/* at least two open (typed, from memory) questions for every multiple-choice or tile question */
+const optText=o=>{const d=document.createElement("div");d.innerHTML=o.html;return d.textContent.trim()};
+function toOpen(q){
+  if(q.type==="tiles"&&q.answers)return {...q,type:"type",kind:/line/.test(q.kind)?"Your turn: write your line":"Write it in Arabic",bank:undefined};
+  if(q.type!=="choice"||!q.opts)return null;
+  const ok=q.opts.filter(o=>o.ok);if(ok.length!==1)return null;
+  if(ok[0].en||!/[\u0600-\u06FF]/.test(optText(ok[0])))return q.item&&BY[q.item]?qType(BY[q.item]):null;
+  const t=optText(ok[0]),it=q.item&&BY[q.item];
+  const KW={"Pick the reply":"Write the reply","Choose the Arabic":"Write it in Arabic","Make it negative":"Write it in the negative","Pick the right form":"Write the right form","Read out the phone digits":"Write the digits in Arabic"};
+  return {...q,type:"type",kind:KW[q.kind]||"Write it from memory",opts:undefined,answers:[t,...(it&&norm(arMain(it))===norm(t)?accepted(it):[])]}}
+function openMix(qs){const out=qs.slice();const need=Math.ceil(out.length*2/3);let open=out.filter(q=>q.type==="type").length;
+  for(const t of ["choice","tiles"])for(let k=0;k<out.length&&open<need;k++)if(out[k].type===t){const o=toOpen(out[k]);if(o){out[k]=o;open++}}
+  return out}
 function sectionTest(gs){const per=Math.max(2,Math.ceil(16/gs.length)),q=[];
   gs.forEach(g=>{const c=checkFor(g);const pat=c.find(x=>/reply|Said|Say it|form|negative|phone/i.test(x.kind))||c[0];
     const prod=shuffle(c.filter(x=>x!==pat&&x.type!=="choice"));const rest=c.filter(x=>x!==pat&&!prod.includes(x));q.push(...[pat,...prod,...rest].slice(0,per))});
-  return shuffle(q).slice(0,18)}
+  return openMix(shuffle(q).slice(0,18))}
 function examQs(Lx){const q=[];Lx.sections.forEach(s=>{const gs=Lx.groups.filter(g=>g.section===s.id);q.push(...sectionTest(gs).slice(0,3))});
-  Lx.exercises.forEach(e=>q.push(...shuffle(exQs(e,Lx)).slice(0,2)));return shuffle(q).slice(0,20)}
+  Lx.exercises.forEach(e=>q.push(...shuffle(exQs(e,Lx)).slice(0,2)));return openMix(shuffle(q).slice(0,20))}
 const mixFor=its=>its.map(i=>{const b=srs(i.id).box;return b<=1?(Math.random()<.5?qPickAr(i):qPickEn(i)):b<=3?qTiles(i):qType(i)});
 function reviewQs(){let p=due();const fill=f=>{if(p.length<10)p=p.concat(shuffle(Object.values(BY).filter(i=>f(i)&&!p.includes(i))).slice(0,10-p.length))};
-  fill(i=>S.hl[i.id]);fill(i=>srs(i.id).seen);fill(i=>i.lesson===L.id);return mixFor(shuffle(p).slice(0,12))}
+  fill(i=>S.hl[i.id]);fill(i=>srs(i.id).seen);fill(i=>i.lesson===L.id);return openMix(mixFor(shuffle(p).slice(0,12)))}
 /* verbs are practised inside a short sentence */
 const vAns=v=>({ar:v.sentence.ar,arabizi:`verb: ${v.arabizi} (${v.en})`,en:v.sentence.en});
 const vWords=v=>v.sentence.ar.replace(/[!؟]/g,"").split(/\s+/).filter(Boolean);
@@ -289,7 +302,7 @@ function secSummary(secId){
   $$(".cr .hlb").forEach(b=>b.onclick=()=>{const r=b.closest(".cr"),ids=r.dataset.id.split(","),on=!ids.some(id=>S.hl[id]);ids.forEach(id=>{if(on)S.hl[id]=true;else delete S.hl[id]});save();r.classList.toggle("hl",on)});
   $("#rv").onclick=()=>{const a=$$(".cf"),o=a.every(f=>f.classList.contains("open"));a.forEach(f=>f.classList.toggle("open",!o));$("#rv").textContent=o?"Reveal all":"Hide all"};
   $("#pq").onclick=()=>{const hl=its.filter(i=>S.hl[i.id]);const pool=shuffle(hl.length>=4?hl:its).slice(0,10);const back=()=>secSummary(secId);
-    runQs(pool.map((i,k)=>[qPickAr,qTiles,qType][k%3](i)),r=>result(s.title+" quiz",r,r.right===r.n?"All correct":"Keep at it",back),back)};
+    runQs(pool.map((i,k)=>[qType,qPickAr,qType,qType,qTiles,qType][k%6](i)),r=>result(s.title+" quiz",r,r.right===r.n?"All correct":"Keep at it",back),back)};
   scrollTo(0,0);
 }
 function studyFrom(g){const gs=L.groups.filter(x=>x.section===g.section);let k=gs.indexOf(g);const start=k;
@@ -311,11 +324,11 @@ function learnScreen(g,k,n,done,prev){
 
 /* ---------- question runner ---------- */
 const KB=[["ض","ص","ث","ق","ف","غ","ع","ه","خ","ح","ج"],["ش","س","ي","ب","ل","ا","ت","ن","م","ك","ط"],["ء","ؤ","ر","ى","ة","و","ز","ظ","د","ذ","ئ"],["أ","إ","آ","؟"]];
-let kbOn=true;
+let kbOn=false;try{kbOn=localStorage.getItem("ea-kb")==="app"}catch(e){}
 function rebuild(q){if(q.keep)return q.type==="tiles"?{...q,bank:shuffle(q.bank)}:{...q};if(!q.item||!BY[q.item])return q.type==="tiles"?{...q,bank:shuffle(q.bank)}:q.type==="choice"?{...q,opts:shuffle(q.opts)}:{...q};const it=BY[q.item];return q.type==="type"?qType(it):qTiles(it)}
 
 /* ---------- voice answers (Arabic speech recognition built into the phone's browser) ---------- */
-const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;
+const SRC=null; /* in-app voice buttons switched off: the phone keyboard's own voice typing is used instead */
 const vnorm=s=>norm(s).replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/[ءؤئإأآ]/g,"ا").replace(/(^|\s)ال/g,"$1").replace(/[^ء-ي]/g,"");
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);
   for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
@@ -376,7 +389,7 @@ function runQs(qs,done,onClose){
         if(v.ok||tries>=2)finish(v.ok,said(v.h));else heard.innerHTML=`Heard <span class="ar">${esc(v.h)}</span>. Not quite. Try once more, or build it with the tiles.`})}
     if(q.type==="type"){const inp=$("#inp");if(!kbOn)inp.focus();const upd=()=>chk.disabled=!inp.value.trim();inp.oninput=upd;
       $$(".kb button").forEach(b=>b.onclick=()=>{const c=b.dataset.c;inp.value=c==="del"?Array.from(inp.value).slice(0,-1).join(""):inp.value+c;upd()});
-      $("#tog").onclick=()=>{kbOn=!kbOn;const v=inp.value;show();$("#inp").value=v;$("#chk").disabled=!v.trim()};
+      $("#tog").onclick=()=>{kbOn=!kbOn;try{localStorage.setItem("ea-kb",kbOn?"app":"phone")}catch(e){}const v=inp.value;show();$("#inp").value=v;$("#chk").disabled=!v.trim()};
       const go=()=>{if(!inp.value.trim())return;const g=grade(inp.value,q.answers);
         finish(g.ok,g.ok&&!g.exact?`<div style="font-size:14px;margin-top:6px">Accepted. Book spelling: <span class="ar" style="display:inline;font-size:20px">${esc(g.book)}</span>${g.tm?" (ة at the end)":""}</div>`:!g.ok?`<div style="font-size:14px;margin-top:6px">You wrote <span class="ar" style="display:inline;font-size:20px">${esc(inp.value)}</span></div>`:"")};
       chk.onclick=go;inp.onkeydown=e=>{if(e.key==="Enter")go()};
@@ -422,7 +435,7 @@ function sheetView(){
   $$(".hlb").forEach(b=>b.onclick=()=>{const r=b.closest(".srow"),ids=r.dataset.id.split(","),on=!ids.some(id=>S.hl[id]);ids.forEach(id=>{if(on)S.hl[id]=true;else delete S.hl[id]});save();r.classList.toggle("hl",on);
     const n=its.filter(i=>S.hl[i.id]).length;$("#drill").disabled=!n;$(".counter div:nth-child(2) b").textContent=n;$('[data-f="hl"]').textContent=`Highlighted (${n})`});
   $("#rvall").onclick=()=>{const all=$$(".frost"),open=all.every(f=>f.classList.contains("open"));all.forEach(f=>f.classList.toggle("open",!open));$("#rvall").textContent=open?"Reveal all":"Hide all"};
-  $("#drill").onclick=()=>{const p=shuffle(its.filter(i=>S.hl[i.id])).slice(0,12);runQs(p.map((i,k)=>[qPickAr,qTiles,qType][k%3](i)),r=>result("Highlighted words",r,r.right===r.n?"All correct":"Keep at it",()=>{tab="sheet";route()}),()=>{tab="sheet";route()})};
+  $("#drill").onclick=()=>{const p=shuffle(its.filter(i=>S.hl[i.id])).slice(0,12);runQs(p.map((i,k)=>[qType,qPickAr,qType,qType,qTiles,qType][k%6](i)),r=>result("Highlighted words",r,r.right===r.n?"All correct":"Keep at it",()=>{tab="sheet";route()}),()=>{tab="sheet";route()})};
 }
 
 
@@ -492,7 +505,7 @@ function verbSheet(c,k="present"){
 function conjQs(tenses,only=null,person=null){const pool=CJ.filter(c=>c.eng);const qs=[];let guard=0;
   while(qs.length<12&&guard++<400){const c=only||one(pool);const k=one(tenses.filter(t=>hasT(c,t)));if(!k)continue;
     let rows=cRows(c,k);if(person!=null){rows=rows.filter(r=>r.p===person);if(!rows.length)continue}
-    const r=one(rows),kind=qs.length%3;const ans={ar:plain(r.f),en:r.en,arabizi:`${TK[k].en} · ${c.en}`};
+    const r=one(rows),kind=[0,0,1,0,0,2][qs.length%6];const ans={ar:plain(r.f),en:r.en,arabizi:`${TK[k].en} · ${c.en}`};
     const allRows=TNS.filter(t=>hasT(c,t.k)).flatMap(t=>cRows(c,t.k).map(x=>({...x,k:t.k})));
     const tl=`<span class="ttag">${TK[k].en}</span>`;
     if(kind===0){qs.push({kind:`Write it · ${TK[k].en}`,type:"type",prompt:`<div class="pr"><div class="en">${tl}${esc(r.en)}</div><div class="vhint">Verb: <span class="ar">${esc(plain(c.t.present[0]))}</span> (${esc(c.en)})</div></div>`,answers:[plain(r.f),r.who+" "+plain(r.f)],ans})}
@@ -604,7 +617,7 @@ function review(){
    <button class="rv" id="r7"><span class="ic">⇄</span><span><b>Back up or restore progress</b><small>Move your progress to another device or browser</small></span></button></div>`;
   const back=()=>{tab="review";route()};
   $("#r1").onclick=()=>runQs(reviewQs(),r=>result("Quick review",r,"Review done",back),back);
-  $("#r2").onclick=()=>{const p=shuffle(Object.keys(S.hl).map(id=>BY[id]).filter(Boolean)).slice(0,12);if(!p.length){tab="sheet";filt="hl";return route()}runQs(p.map((i,k)=>[qPickAr,qTiles,qType][k%3](i)),r=>result("Highlighted words",r,"Done",back),back)};
+  $("#r2").onclick=()=>{const p=shuffle(Object.keys(S.hl).map(id=>BY[id]).filter(Boolean)).slice(0,12);if(!p.length){tab="sheet";filt="hl";return route()}runQs(p.map((i,k)=>[qType,qPickAr,qType,qType,qTiles,qType][k%6](i)),r=>result("Highlighted words",r,"Done",back),back)};
   $$("[data-ex]").forEach(b=>b.onclick=()=>{const e=L.exercises[+b.dataset.ex];runQs(shuffle(exQs(e,L)),r=>{S.best[e.id]=Math.max(S.best[e.id]||0,r.n?r.right/r.n:0);save();result(e.title,r,`Book p.${e.book_page} done`,back)},back)});
   $("#r5").onclick=()=>runQs(examQs(L),r=>{S.best[L.id]=Math.max(S.best[L.id]||0,r.n?r.right/r.n:0);save();result(`Lesson ${L.lesson} exam`,r,r.right/r.n>=.8?"Passed":"80% needed to pass",back)},back);
   $("#r8").onclick=()=>writingTest(L,back);
@@ -613,7 +626,7 @@ function review(){
 }
 function backupSheet(){
   let code="";try{code="EA1:"+btoa(unescape(encodeURIComponent(JSON.stringify(S))))}catch(e){}
-  openSheet(`<h3>Back up or restore</h3><p style="color:var(--mute);font-size:14px">Your progress is stored only on this device. The app sends nothing anywhere: no account, no tracking. If you answer by voice, your phone's speech recognition (Google) turns your speech into text.</p><p>To move your progress: copy this code here, then paste it into the app on the other device and tap Restore.</p>
+  openSheet(`<h3>Back up or restore</h3><p style="color:var(--mute);font-size:14px">Your progress is stored only on this device. The app sends nothing anywhere: no account, no tracking.</p><p>To move your progress: copy this code here, then paste it into the app on the other device and tap Restore.</p>
    <textarea id="bk" style="width:100%;height:110px;border:2px solid var(--line);border-radius:14px;padding:10px;font:13px/1.4 monospace;background:var(--card);color:var(--ink)">${esc(code)}</textarea>
    <div style="display:flex;gap:10px;margin-top:10px"><button class="b3" id="bcopy" style="flex:1">Copy code</button><button class="b3 p" id="brest" style="flex:1">Restore</button></div><p id="bmsg" style="margin:10px 0 0"></p>`);
   $("#bcopy").onclick=()=>{const t=$("#bk");t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>$("#bmsg").textContent="Copied.",()=>$("#bmsg").textContent="Select the code and copy it manually.")};

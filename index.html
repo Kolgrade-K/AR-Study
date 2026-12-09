@@ -534,9 +534,9 @@ function verbsTab(){showTabs(true);topMain("Verbs",`${CUR.books.reduce((a,B)=>a+
     body=!studied.length?`<div class="lessdone" style="background:var(--am);border-color:var(--amb);color:var(--ami)">Study a verb set first<small>Practice only uses verbs you've learned. Open Verbs, study a set, then come back here.</small><button class="b3" id="govb" style="margin-top:10px;width:100%">Go to Verbs</button></div>`
      :`<div class="h">Sets to practice <small>${sel.length} of ${studied.length} picked</small></div>
      <div class="chips wrap" id="sch">${studied.map(x=>`<button data-s="${x.id}" class="${sel.includes(x.id)?"on":""}">${x.B.id} · Set ${x.k+1}</button>`).join("")}</div>
-     <div class="h">Tenses</div>
+     <div class="h">Tenses <small>for "One person, every tense"</small></div>
      <div class="chips wrap" id="tch">${TNS.map(t=>`<button data-t="${t.k}" class="${vsel.includes(t.k)?"on":""}">${t.en}</button>`).join("")}</div>
-     <button class="rv" id="vp1"><span class="ic">12</span><span><b>Practice these verbs</b><small>Part 1: the verbs on their own. Part 2: sentences and conjugation in the tenses you picked</small></span></button>
+     <button class="rv" id="vp1"><span class="ic">12</span><span><b>Practice these verbs</b><small>Part 1: the verbs on their own. Part 2 (unlocks at 80%): write each verb in a sentence</small></span></button>
      <button class="rv" id="vp2"><span class="ic">${svg("rev")}</span><span><b>One person, every tense</b><small>Pick a person (e.g. she) and conjugate your verbs in every tense</small></span></button>`}
   $("#app").innerHTML=`<div class="page" style="padding-bottom:120px">
    <div class="seg three">${[["tenses","Tenses"],["verbs","Verbs"],["prac","Practice"]].map(([k,t])=>`<button data-vm="${k}" class="${vmode===k?"on":""}">${t}</button>`).join("")}</div>${body}</div>`;
@@ -551,7 +551,7 @@ function verbsTab(){showTabs(true);topMain("Verbs",`${CUR.books.reduce((a,B)=>a+
     const chosen=()=>{const sel=vpick&&vpick.length?vpick:studied.map(x=>x.id);const by={};studied.filter(x=>sel.includes(x.id)).forEach(x=>{(by[x.B.id]=by[x.B.id]||[]).push(...x.st)});return by};
     $$("#sch button").forEach(b=>b.onclick=()=>{const all=vpick&&vpick.length?vpick:studied.map(x=>x.id);const id=b.dataset.s;vpick=all.includes(id)?all.filter(x=>x!==id):[...all,id];if(!vpick.length)vpick=[id];quiet=true;verbsTab();quiet=false});
     $$("#tch button").forEach(b=>b.onclick=()=>{const k=b.dataset.t;vsel=vsel.includes(k)?vsel.filter(x=>x!==k):[...vsel,k];if(!vsel.length)vsel=[k];quiet=true;verbsTab();quiet=false});
-    $("#vp1").onclick=()=>{const by=chosen();twoPart("Verb practice",Object.values(by).flat(),()=>verbPractice(by,vsel),back,r=>result("Verb practice",r,r.right===r.n?"All correct":"Keep at it",back))};
+    $("#vp1").onclick=()=>{const by=chosen();const all=Object.values(by).flat();twoPart("Verb practice",all,()=>sentenceQs(all),back,r=>result("Verb practice",r,r.right===r.n?"All correct":"Keep at it",back))};
     $("#vp2").onclick=()=>{const cj=CJfor(Object.values(chosen()).flat());if(!cj.length)return toast("These sets have no conjugation tables. Pick other sets.");
       const p=one([0,1,2,4,5,6,7]);runQs(openMix(conjQs(vsel,null,p,cj)),r=>result(`Every tense: ${PEN[p]}`,r,r.right===r.n?"All correct":"Keep at it",back),back)}}}
 function verbSheet(c,k="present"){
@@ -579,8 +579,11 @@ function conjQs(tenses,only=null,person=null,from=null){const pool=from||CJstudi
 
 /* verb tests come in two parts: the verbs on their own, then sentences and conjugation */
 const verbOnly=vs=>openMix(shuffle(vs).slice(0,10).map((v,k)=>[qType,qType,qPickAr][k%3](v)));
+const sentenceQs=vs=>shuffle(vs).slice(0,10).map(v=>v.sentence&&vIdx(v)>=0?qVerbType(v):qType(v));
 function twoPart(title,vs,part2,back,onDone){
-  runQs(verbOnly(vs),r1=>{toast("Part 2: sentences and conjugation");
+  runQs(verbOnly(vs),r1=>{const p1=r1.n?r1.right/r1.n:0;
+    if(p1<.8)return result(`${title}: part 1`,r1,"80% needed in part 1 to unlock part 2 (writing sentences). Study the verbs and try again",back);
+    toast("Part 1 passed. Part 2: write the sentences");
     runQs(part2(),r2=>{const r={right:r1.right+r2.right,n:r1.n+r2.n,missed:[...(r1.missed||[]),...(r2.missed||[])],best:Math.max(r1.best||0,r2.best||0),secs:(r1.secs||0)+(r2.secs||0)};
       onDone(r,r1,r2)},back)},back)}
 /* study one set of verbs, then test it */
@@ -595,7 +598,7 @@ function verbSet(B,k,back){showTabs(false);const st=vSets(B)[k],id=vSetId(B.id,k
   $$(".vhl").forEach(b=>b.onclick=()=>{const c=b.closest(".vcard"),vid=c.dataset.id,on=!S.hl[vid];if(on)S.hl[vid]=true;else delete S.hl[vid];save();c.classList.toggle("hl",on);toast(on?"Added to your highlighted verbs (Words tab)":"Removed from highlighted")});
   const mark=()=>{S.seen[id]=1;practised();save()};
   $("#vsd").onclick=()=>{mark();back()};
-  $("#vst").onclick=()=>{mark();twoPart(`Verb set ${k+1}`,st,()=>verbPractice({[B.id]:st},TNS.map(t=>t.k),10),back,r=>{const p=r.n?r.right/r.n:0;if(p>=.8)S.done[id]=1;save();result(`Verb set ${k+1}`,r,p>=.8?"Set passed":"80% needed. Study it again and retry",back)})}}
+  $("#vst").onclick=()=>{mark();twoPart(`Verb set ${k+1}`,st,()=>sentenceQs(st),back,r=>{const p=r.n?r.right/r.n:0;if(p>=.8)S.done[id]=1;save();result(`Verb set ${k+1}`,r,p>=.8?"Set passed":"80% needed. Study it again and retry",back)})}}
 /* ---------- writing test: open questions answered by writing or speaking (no marking) ---------- */
 const WR=CUR.writing||[];
 const lidx=id=>LESSONS.findIndex(l=>l.id===id);

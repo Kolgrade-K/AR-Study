@@ -202,12 +202,16 @@ function sectionTest(gs){const per=Math.max(2,Math.ceil(16/gs.length)),q=[];
   gs.forEach(g=>{const c=checkFor(g);const pat=c.find(x=>/reply|Said|Say it|form|negative|phone/i.test(x.kind))||c[0];
     const prod=shuffle(c.filter(x=>x!==pat&&x.type!=="choice"));const rest=c.filter(x=>x!==pat&&!prod.includes(x));q.push(...[pat,...prod,...rest].slice(0,per))});
   return openMix(shuffle(q).slice(0,18))}
-/* lesson exam: this lesson in full, plus 6 questions from every earlier lesson, all mixed */
-const EXPREV=6;
-function examQs(Lx){const idx=LESSONS.indexOf(Lx);const prev=LESSONS.slice(0,Math.max(idx,0)).flatMap(l=>examOne(l).slice(0,EXPREV));
-  return openMix(shuffle([...examOne(Lx),...prev]))}
-function examOne(Lx){const q=[];Lx.sections.forEach(s=>{const gs=Lx.groups.filter(g=>g.section===s.id);q.push(...sectionTest(gs).slice(0,3))});
-  Lx.exercises.forEach(e=>q.push(...shuffle(exQs(e,Lx)).slice(0,2)));return shuffle(q).slice(0,20)}
+/* lesson exam: this lesson's sections and all its book exercises, plus 15 questions from earlier lessons
+   (about 12 from earlier lessons in the same book, a few from earlier books) */
+const EXTRA_N=15;
+const exerciseQs=Lx=>Lx.exercises.flatMap(e=>exQs(e,Lx));
+function examOne(Lx){const q=[];Lx.sections.forEach(s=>{const gs=Lx.groups.filter(g=>g.section===s.id);q.push(...sectionTest(gs).slice(0,5))});return q}
+function examPrev(Lx){const idx=LESSONS.indexOf(Lx),before=LESSONS.slice(0,Math.max(idx,0)),same=before.filter(l=>l.book===Lx.book),older=before.filter(l=>l.book!==Lx.book);
+  if(!before.length)return [];const nOld=same.length?Math.min(3,older.length?3:0):EXTRA_N,nSame=EXTRA_N-nOld;
+  const take=(ls,n)=>{if(!ls.length||n<=0)return [];const pool=shuffle(ls.flatMap(l=>shuffle([...examOne(l),...exerciseQs(l)]).slice(0,8)));return pool.slice(0,n)};
+  return [...take(same,nSame),...take(older,nOld)]}
+function examQs(Lx){return openMix(shuffle([...examOne(Lx),...exerciseQs(Lx),...examPrev(Lx)]))}
 const mixFor=its=>its.map(i=>{const b=srs(i.id).box;return b<=1?(Math.random()<.5?qPickAr(i):qPickEn(i)):b<=3?qTiles(i):qType(i)});
 function reviewQs(){let p=due();const fill=f=>{if(p.length<10)p=p.concat(shuffle(Object.values(BY).filter(i=>f(i)&&!p.includes(i))).slice(0,10-p.length))};
   fill(i=>S.hl[i.id]);fill(i=>srs(i.id).seen);fill(i=>i.lesson===L.id);return openMix(mixFor(shuffle(p).slice(0,12)))}
@@ -586,10 +590,15 @@ function conjQs(tenses,only=null,person=null,from=null){const pool=from||CJstudi
 
 
 /* verb tests come in two parts: the verbs on their own, then sentences and conjugation */
-const verbOnly=vs=>openMix(shuffle(vs).slice(0,10).map((v,k)=>[qType,qType,qPickAr][k%3](v)));
+const VEXTRA=5;
+const verbOnly=(vs,extra=[])=>openMix(shuffle([...shuffle(vs).slice(0,12),...extra]).map((v,k)=>[qType,qType,qPickAr][k%3](v)));
+/* a few verbs from other studied sets: mostly the same book, one from another book */
+function verbsBefore(B,exclude){const ex=new Set(exclude.map(v=>v.id));const from=b=>shuffle(studiedVerbs(b.id).filter(v=>!ex.has(v.id)));
+  const same=from(B),other=shuffle(CUR.books.filter(b=>b.id!==B.id).flatMap(b=>from(b)));
+  const nO=same.length?Math.min(1,other.length):VEXTRA;return [...same.slice(0,VEXTRA-nO),...other.slice(0,nO)].slice(0,VEXTRA)}
 const sentenceQs=vs=>shuffle(vs).slice(0,10).map(v=>v.sentence&&vIdx(v)>=0?qVerbType(v):qType(v));
-function twoPart(title,vs,part2,back,onDone){
-  runQs(verbOnly(vs),r1=>{const p1=r1.n?r1.right/r1.n:0;
+function twoPart(title,vs,part2,back,onDone,extra=[]){
+  runQs(verbOnly(vs,extra),r1=>{const p1=r1.n?r1.right/r1.n:0;
     if(p1<.8)return result(`${title}: part 1`,r1,"80% needed in part 1 to unlock part 2 (writing sentences). Study the verbs and try again",back);
     toast("Part 1 passed. Part 2: write the sentences");
     runQs(part2(),r2=>{const r={right:r1.right+r2.right,n:r1.n+r2.n,missed:[...(r1.missed||[]),...(r2.missed||[])],best:Math.max(r1.best||0,r2.best||0),secs:(r1.secs||0)+(r2.secs||0)};
@@ -606,7 +615,7 @@ function verbSet(B,k,back){showTabs(false);const st=vSets(B)[k],id=vSetId(B.id,k
   $$(".vhl").forEach(b=>b.onclick=()=>{const c=b.closest(".vcard"),vid=c.dataset.id,on=!S.hl[vid];if(on)S.hl[vid]=true;else delete S.hl[vid];save();c.classList.toggle("hl",on);toast(on?"Added to your highlighted verbs (Words tab)":"Removed from highlighted")});
   const mark=()=>{S.seen[id]=1;practised();save()};
   $("#vsd").onclick=()=>{mark();back()};
-  $("#vst").onclick=()=>{mark();twoPart(vTitle(B,k),st,()=>sentenceQs(st),back,r=>{const p=r.n?r.right/r.n:0;if(p>=.8)S.done[id]=1;save();result(vTitle(B,k),r,p>=.8?"Set passed":"80% needed. Study it again and retry",back)})}}
+  $("#vst").onclick=()=>{mark();twoPart(vTitle(B,k),st,()=>sentenceQs(st),back,r=>{const p=r.n?r.right/r.n:0;if(p>=.8)S.done[id]=1;save();result(vTitle(B,k),r,p>=.8?"Set passed":"80% needed. Study it again and retry",back)},verbsBefore(B,st))}}
 /* ---------- writing test: open questions answered by writing or speaking (no marking) ---------- */
 const WR=CUR.writing||[];
 const lidx=id=>LESSONS.findIndex(l=>l.id===id);
@@ -699,9 +708,7 @@ function review(){
   $("#app").innerHTML=`<div class="page">
    <button class="rv" id="r1"><span class="ic">${dn}</span><span><b>Quick review</b><small>${dn?dn+" words due today, from every lesson you've studied":"Nothing due, so you get a fresh mix"} · about 2 minutes</small></span></button>
    <button class="rv" id="r2"><span class="ic">${svg("pen")}</span><span><b>Highlighted words</b><small>${hn} marked across all lessons</small></span></button>
-   <div class="h">${esc(lessonTitle(L))}: book exercises</div>
-   ${L.exercises.length?L.exercises.map((e,k)=>`<button class="rv ${S.best[e.id]==null?"":S.best[e.id]>=.6?"complete":"progress"}" data-ex="${k}"><span class="ic">${e.book_page||"•"}</span><span><b>${esc(e.title)}</b><small>${e.items.length} items${S.best[e.id]!=null?" · best "+Math.round(S.best[e.id]*100)+"%":""}</small></span></button>`).join(""):`<p class="lessinfo">This lesson has no written exercises with answers in the book; its speaking activities are in the ChatGPT tutor.</p>`}
-   <button class="rv ${S.best[L.id]==null?"":S.best[L.id]>=.8?"complete":"progress"}" id="r5"><span class="ic">${svg("star")}</span><span><b>Lesson ${L.lesson} exam</b><small>${LESSONS.indexOf(L)?`This lesson plus all ${LESSONS.indexOf(L)} earlier lessons, mixed (about ${20+LESSONS.indexOf(L)*EXPREV} questions)`:"Every section plus the book exercises"} · 80% to pass${S.best[L.id]!=null?" · best "+Math.round(S.best[L.id]*100)+"%":""}</small></span></button>
+   <button class="rv ${S.best[L.id]==null?"":S.best[L.id]>=.8?"complete":"progress"}" id="r5"><span class="ic">${svg("star")}</span><span><b>Lesson ${L.lesson} exam</b><small>Every section and the book exercises${L.exercises.length?` (${L.exercises.length})`:""}${LESSONS.indexOf(L)?`, plus ${EXTRA_N} from earlier lessons`:""}, all mixed · 80% to pass${S.best[L.id]!=null?" · best "+Math.round(S.best[L.id]*100)+"%":""}</small></span></button>
    <button class="rv ${(S.wr[L.id]||[]).length?"progress":""}" id="r8"><span class="ic">${svg("pen")}</span><span><b>Writing test</b><small>1–2 open questions on this lesson and earlier ones. Write or speak a longer answer${(S.wr[L.id]||[]).length?` · ${(S.wr[L.id]||[]).length} saved`:""}</small></span></button>
    <div class="h">Your progress</div>
    <button class="rv" id="r7"><span class="ic">⇄</span><span><b>Back up or restore progress</b><small>Move your progress to another device or browser</small></span></button></div>`;
@@ -709,7 +716,6 @@ function review(){
   $("#r1").onclick=()=>runQs(reviewQs(),r=>result("Quick review",r,"Review done",back),back);
   $("#r2").onclick=()=>{const w=Object.keys(S.hl).map(id=>BY[id]).filter(Boolean),vb=Object.fromEntries(CUR.books.map(B=>[B.id,hlVerbs(B.id)]));
     const qs=hlRound(w,vb);if(!qs.length){tab="sheet";wMode="hl";return route()}runQs(qs,r=>result("Highlighted",r,"Done",back),back)};
-  $$("[data-ex]").forEach(b=>b.onclick=()=>{const e=L.exercises[+b.dataset.ex];runQs(shuffle(exQs(e,L)),r=>{S.best[e.id]=Math.max(S.best[e.id]||0,r.n?r.right/r.n:0);save();result(e.title,r,`Book p.${e.book_page} done`,back)},back)});
   $("#r5").onclick=()=>runQs(examQs(L),r=>{S.best[L.id]=Math.max(S.best[L.id]||0,r.n?r.right/r.n:0);save();result(`Lesson ${L.lesson} exam`,r,r.right/r.n>=.8?"Passed":"80% needed to pass",back)},back);
   $("#r8").onclick=()=>writingTest(L,back);
 
